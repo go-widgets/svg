@@ -131,11 +131,15 @@ func (r *renderer) expand(c *cnode) bool {
 }
 
 func (doc *Document) header(r *renderer, dw, dh int) {
-	r.buf.WriteString(`<svg xmlns="` + svgNS + `" width="`)
-	r.buf.WriteString(strconv.Itoa(dw))
-	r.buf.WriteString(`" height="`)
-	r.buf.WriteString(strconv.Itoa(dh))
-	r.buf.WriteString(`" viewBox="0 0 `)
+	r.buf.WriteString(`<svg xmlns="` + svgNS + `"`)
+	if dw > 0 && dh > 0 { // responsive documents carry the viewBox only
+		r.buf.WriteString(` width="`)
+		r.buf.WriteString(strconv.Itoa(dw))
+		r.buf.WriteString(`" height="`)
+		r.buf.WriteString(strconv.Itoa(dh))
+		r.buf.WriteString(`"`)
+	}
+	r.buf.WriteString(` viewBox="0 0 `)
 	r.buf.WriteString(strconv.Itoa(doc.stats.Width))
 	r.buf.WriteByte(' ')
 	r.buf.WriteString(strconv.Itoa(doc.stats.Height))

@@ -66,6 +66,11 @@ type Options struct {
 	// result stays lossless at any size. Zero keeps the recorded size; setting
 	// only one derives the other from the aspect ratio.
 	Width, Height int
+	// Responsive omits width and height from the root element, which then carries
+	// the viewBox only: the document scales to its container and keeps its aspect
+	// ratio (preserveAspectRatio defaults to xMidYMid meet). It excludes Width and
+	// Height.
+	Responsive bool
 	// Title is the accessible name of the whole animation (optional).
 	Title string
 	// MaxFrames and MaxBytes bound the input (frame count and total bytes of
@@ -221,7 +226,7 @@ func checkInput(frames []Frame, o *Options) error {
 	}
 	maxF, maxB := o.MaxFrames, o.MaxBytes
 	if maxF < 0 || maxB < 0 || maxF > HardMaxFrames || maxB > HardMaxBytes ||
-		o.Width < 0 || o.Height < 0 || o.End < 0 || !validText(o.Title) {
+		o.Width < 0 || o.Height < 0 || o.End < 0 || o.Responsive && (o.Width != 0 || o.Height != 0) || !validText(o.Title) {
 		return ErrOptions
 	}
 	if maxF == 0 {
@@ -262,6 +267,8 @@ func validText(s string) bool {
 func displaySize(w, h int, o Options) (int, int, error) {
 	dw, dh := o.Width, o.Height
 	switch {
+	case o.Responsive:
+		return 0, 0, nil
 	case dw == 0 && dh == 0:
 		dw, dh = w, h
 	case dh == 0:
