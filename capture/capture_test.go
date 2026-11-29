@@ -43,6 +43,11 @@ func (s clockScene) DrawTo(p painter.Painter) {
 	}
 }
 
+func newClock() (Scene, *clockEnv) {
+	env := &clockEnv{}
+	return clockScene{env}, env
+}
+
 func steps() []Step[*clockEnv] {
 	var out []Step[*clockEnv]
 	for i := 0; i < 3; i++ {
@@ -53,8 +58,7 @@ func steps() []Step[*clockEnv] {
 
 func run(t *testing.T, o Options) *Result {
 	t.Helper()
-	env := &clockEnv{}
-	r, err := Run[*clockEnv](clockScene{env}, env, steps(), o, func(e *clockEnv) int { return e.n })
+	r, err := Run(newClock, steps(), o, func(e *clockEnv) int { return e.n })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +129,9 @@ func TestRunZoneOptionMovesTheLabels(t *testing.T) {
 
 func TestRunRefusesABadSize(t *testing.T) {
 	for _, o := range []Options{{W: 100, H: 100}, {W: 5000, H: 400}, {W: 640}} {
-		if _, err := Run[*clockEnv](clockScene{}, nil, nil, o, nil); err == nil {
+		built := false
+		_, err := Run(func() (Scene, *clockEnv) { built = true; return newClock() }, nil, o, nil)
+		if err == nil || built {
 			t.Errorf("%+v accepted", o)
 		}
 	}
@@ -143,8 +149,7 @@ func TestRunReportsAFailingPartInsteadOfPanicking(t *testing.T) {
 	} {
 		newRecorder, recorderSVG, assemble = svgrec.New, func(r *svgrec.Recorder) ([]byte, error) { return r.SVG() }, svg.Assemble
 		set()
-		env := &clockEnv{}
-		r, err := Run[*clockEnv](clockScene{env}, env, steps(), Options{}, nil)
+		r, err := Run(newClock, steps(), Options{}, nil)
 		if r != nil || err == nil || !strings.Contains(err.Error(), "boom") {
 			t.Errorf("%s: %v %v", name, r, err)
 		}
@@ -367,8 +372,7 @@ func TestSizeBounds(t *testing.T) {
 
 func TestRunDoesNothingWhenTheSizeIsRefused(t *testing.T) {
 	called := false
-	env := &clockEnv{}
-	_, err := Run[*clockEnv](clockScene{env}, env, []Step[*clockEnv]{{Hold: time.Second, Do: func(*clockEnv) { called = true }}}, Options{W: 100, H: 100}, nil)
+	_, err := Run(newClock, []Step[*clockEnv]{{Hold: time.Second, Do: func(*clockEnv) { called = true }}}, Options{W: 100, H: 100}, nil)
 	if err == nil || !strings.Contains(err.Error(), "size 100x100") || called {
 		t.Errorf("%v, step ran: %v", err, called)
 	}
@@ -377,8 +381,7 @@ func TestRunDoesNothingWhenTheSizeIsRefused(t *testing.T) {
 func TestRunNamesTheFailingStep(t *testing.T) {
 	defer func(b func(*svgrec.Recorder) ([]byte, error)) { recorderSVG = b }(recorderSVG)
 	recorderSVG = func(*svgrec.Recorder) ([]byte, error) { return nil, errors.New("boom") }
-	env := &clockEnv{}
-	_, err := Run[*clockEnv](clockScene{env}, env, steps(), Options{}, nil)
+	_, err := Run(newClock, steps(), Options{}, nil)
 	if err == nil || !strings.HasPrefix(err.Error(), "step 0: ") {
 		t.Errorf("%v", err)
 	}
@@ -399,5 +402,18 @@ func TestWriteFileNamesAFailedMkdir(t *testing.T) {
 	os.WriteFile(file, nil, 0o644)
 	if err := WriteFile(filepath.Join(file, "x.svg"), []byte("x")); err == nil || !strings.Contains(err.Error(), "mkdir") {
 		t.Errorf("%v", err)
+	}
+}
+
+func TestRunBuildsTheSceneInTheZone(t *testing.T) {
+	cet := time.FixedZone("CET", 3600)
+	var seen *time.Location
+	_, err := Run(func() (Scene, *clockEnv) { seen = time.Local; return newClock() }, steps(), Options{Zone: cet}, nil)
+	if err != nil || seen != cet {
+		t.Errorf("setup saw %v, %v", seen, err)
+	}
+	saved := time.Local
+	if _, err := Run(func() (Scene, *clockEnv) { seen = time.Local; return newClock() }, steps(), Options{}, nil); err != nil || seen != time.UTC || time.Local != saved {
+		t.Errorf("default zone: setup saw %v, %v", seen, err)
 	}
 }

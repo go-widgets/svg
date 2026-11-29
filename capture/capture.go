@@ -92,14 +92,17 @@ func Size(w, h int) (int, int, error) {
 	return w, h, nil
 }
 
-// Run plays steps against env and scene: each step's Do runs, the scene is
-// recorded as one frame with its text as glyph outlines, and the frame is held
-// for the step's Hold. The frames are assembled into one animated SVG. o.W and
-// o.H must be the size the scene was built at. observe, when non-nil, is called
-// after each Do and its value kept in Result.Observed (a language selector, a
-// page number: whatever a caller wants to know about each frame). Run reads no
-// clock, file or network.
-func Run[E any](scene Scene, env E, steps []Step[E], o Options, observe func(E) int) (*Result, error) {
+// Run plays steps against the scene and state that setup returns: each step's Do
+// runs, the scene is recorded as one frame with its text as glyph outlines, and
+// the frame is held for the step's Hold. The frames are assembled into one
+// animated SVG. o.W and o.H, settled by Size, are the window the scene must be
+// built at. setup is called once, after the zone is pinned and the size
+// validated, so a scene that reads time.Local while it is built is as
+// reproducible as one that reads it while it draws. observe, when non-nil, is
+// called after each Do and its value kept in Result.Observed (a language
+// selector, a page number: whatever a caller wants to know about each frame).
+// Run reads no clock, file or network.
+func Run[E any](setup func() (Scene, E), steps []Step[E], o Options, observe func(E) int) (*Result, error) {
 	w, h, err := Size(o.W, o.H)
 	if err != nil {
 		return nil, err
@@ -113,6 +116,7 @@ func Run[E any](scene Scene, env E, steps []Step[E], o Options, observe func(E) 
 	saved := time.Local
 	time.Local = zone
 	defer func() { time.Local = saved }()
+	scene, env := setup()
 
 	src := newOutlines()
 	var frames []svg.Frame

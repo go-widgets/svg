@@ -38,12 +38,14 @@ func (s scene) DrawTo(p painter.Painter) {
 
 func record(t *testing.T, w, h int) *capture.Result {
 	t.Helper()
-	n := 0
 	var steps []capture.Step[*int]
 	for i := 0; i < 4; i++ {
 		steps = append(steps, capture.Step[*int]{Hold: 500 * time.Millisecond, Do: func(p *int) { *p++ }})
 	}
-	r, err := capture.Run[*int](scene{&n}, &n, steps, capture.Options{W: w, H: h}, nil)
+	r, err := capture.Run(func() (capture.Scene, *int) {
+		n := 0
+		return scene{&n}, &n
+	}, steps, capture.Options{W: w, H: h}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

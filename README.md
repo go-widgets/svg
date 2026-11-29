@@ -156,8 +156,9 @@ seek shows the picture recorded at that time and that a paused player holds it.
 
 ### Capturing a scenario: `capture` and `capture/webm`
 
-`capture.Run(scene, env, steps, capture.Options{W, H, Title, Zone}, observe)`
-plays a scripted scenario against any scene that can `DrawTo(painter.Painter)`:
+`capture.Run(setup, steps, capture.Options{W, H, Title, Zone}, observe)`
+plays a scripted scenario against any scene that can `DrawTo(painter.Painter)`
+(`setup` builds the scene and its state once, inside the pinned zone):
 each `Step{Hold, Do}` changes the state, the scene is recorded as one frame with
 its text as shaped glyph outlines (so it scales without loss), and the frames are
 assembled into one animated, responsive SVG. The result also gives the still of
