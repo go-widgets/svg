@@ -125,6 +125,7 @@ func TestPlayerRefusesWhatCouldRun(t *testing.T) {
 		"two roots":     ok + ok,
 		"broken":        `<svg xmlns="http://www.w3.org/2000/svg"><g></svg>`,
 		"empty":         ``,
+		"trailing junk": ok + `<`,
 		"open decl":     `<?xml version="1.0" ` + ok,
 		"pi":            `<svg xmlns="http://www.w3.org/2000/svg"><?php x ?></svg>`,
 	}
@@ -181,12 +182,18 @@ func chrome(t *testing.T) string {
 // time pass, and returns the body's data attributes.
 func dump(t *testing.T, bin, page, fragment string, budget time.Duration) map[string]string {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	prof := t.TempDir()
-	cmd := exec.CommandContext(ctx, bin, "--headless=new", "--disable-gpu", "--no-sandbox", "--user-data-dir="+prof,
-		"--virtual-time-budget="+itoa(int(budget.Milliseconds())), "--dump-dom", (&url.URL{Scheme: "file", Path: page}).String()+fragment)
-	out, err := cmd.Output()
+	var out []byte
+	var err error
+	for try := 0; try < 4; try++ { // a headless start sometimes dies on a loaded machine
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		cmd := exec.CommandContext(ctx, bin, "--headless=new", "--disable-gpu", "--no-sandbox", "--user-data-dir="+t.TempDir(),
+			"--virtual-time-budget="+itoa(int(budget.Milliseconds())), "--dump-dom", (&url.URL{Scheme: "file", Path: page}).String()+fragment)
+		out, err = cmd.Output()
+		cancel()
+		if err == nil {
+			break
+		}
+	}
 	if err != nil {
 		t.Fatalf("chrome: %v", err)
 	}
@@ -218,10 +225,16 @@ func TestPlayerSeekShowsTheFrameAtT(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	page := filepath.Join(dir, "player.html")
-	if err := os.WriteFile(page, p, 0o644); err != nil {
+	f, err := os.CreateTemp(dir, "player-*.html") // unique: runs may overlap
+	if err != nil {
 		t.Fatal(err)
 	}
+	defer os.Remove(f.Name())
+	page := f.Name()
+	if _, err := f.Write(p); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
 	for _, c := range []struct {
 		ms   string
 		want string // index of the visible picture
