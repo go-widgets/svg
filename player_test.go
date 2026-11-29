@@ -250,3 +250,18 @@ func TestPlayerSeekShowsTheFrameAtT(t *testing.T) {
 		t.Errorf("an unpaused player must be playing: %v", got)
 	}
 }
+
+func TestJSStringEscapes(t *testing.T) {
+	ls := string(rune(0x2028))
+	bs := string(rune(0x5c)) // the editor of this file rewrites a written
+	want := `"a\"b\\c` + bs + "u003c/script" + bs + "u003e" + bs + "u2028é\""
+	if got := jsString("a\"b\\c</script>" + ls + "é"); got != want {
+		t.Errorf("%q", got)
+	}
+}
+
+func TestUseHoldsNothing(t *testing.T) {
+	if _, err := Animate([]Frame{at(0, `<use href="#a"><rect x="0" y="0" width="1" height="1"/></use>`)}, Options{}); !errors.Is(err, ErrFrame) {
+		t.Errorf("a <use> with a child: %v", err)
+	}
+}
