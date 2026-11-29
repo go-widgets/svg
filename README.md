@@ -154,6 +154,25 @@ script and its styles by SHA-256 and loads nothing. The input is refused
 that time, `#t=<ms>&pause` holds it there; a headless-Chrome test checks that a
 seek shows the picture recorded at that time and that a paused player holds it.
 
+### Capturing a scenario: `capture` and `capture/webm`
+
+`capture.Run(scene, env, steps, capture.Options{W, H, Title, Zone}, observe)`
+plays a scripted scenario against any scene that can `DrawTo(painter.Painter)`:
+each `Step{Hold, Do}` changes the state, the scene is recorded as one frame with
+its text as shaped glyph outlines (so it scales without loss), and the frames are
+assembled into one animated, responsive SVG. The result also gives the still of
+every slot, the strings drawn (outlines hide them from a text scan) and
+whatever `observe` returned after each step. `capture.HTML` wraps the result in
+the player page. The bytes do not depend on the machine: `time.Local` is pinned
+to `Options.Zone` (UTC by default) while the scene is drawn.
+
+Around it: `ParseSize`, `ResolveFormat` (svg, webm or html, inferred from the
+`--out` extension and refused when they contradict), `DefaultOutDir(app)` under
+the user config directory, and `WriteFile`, which refuses a path inside a git
+work tree. `capture/webm.Encode(result, w, h, quality)` encodes the same frames
+as a VP8 WebM (avkit); it lives in a subpackage so a user of SVG and HTML does
+not compile the encoder.
+
 ## API
 
 Root package (`svg`):
