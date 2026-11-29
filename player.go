@@ -23,7 +23,7 @@ import (
 var ErrPlayer = errors.New("svg: document refused by the player")
 
 // MaxPlayerBytes bounds the SVG [Player] inlines.
-const MaxPlayerBytes = HardMaxBytes
+const MaxPlayerBytes = DefaultMaxBytes
 
 // PlayerOptions tunes [Player]. The zero value is valid.
 type PlayerOptions struct {
@@ -147,11 +147,10 @@ func checkPlayerSVG(doc []byte) (styles []string, title string, body []byte, err
 	// A leading XML declaration is dropped: HTML has none.
 	body = bytes.TrimSpace(doc)
 	if bytes.HasPrefix(body, []byte("<?xml")) {
-		i := bytes.Index(body, []byte("?>"))
-		if i < 0 {
-			return bad("unterminated XML declaration")
+		// Unterminated: left in place, the decoder refuses the processing instruction.
+		if _, rest, found := bytes.Cut(body, []byte("?>")); found {
+			body = bytes.TrimSpace(rest)
 		}
-		body = bytes.TrimSpace(body[i+2:])
 	}
 	if bytes.Contains(body, []byte("<![CDATA[")) || bytes.Contains(body, []byte("<!--")) {
 		return bad("CDATA and comments are not inlined")
@@ -160,7 +159,7 @@ func checkPlayerSVG(doc []byte) (styles []string, title string, body []byte, err
 	d.Strict = true
 	depth, root, inStyle, inTitle := 0, false, false, false
 	var cur strings.Builder
-	for {
+	for range len(body) + 1 { // a token takes at least one byte: the loop is bounded
 		tok, e := d.Token()
 		if e == io.EOF {
 			break

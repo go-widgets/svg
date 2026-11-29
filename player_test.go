@@ -125,6 +125,7 @@ func TestPlayerRefusesWhatCouldRun(t *testing.T) {
 		"two roots":     ok + ok,
 		"broken":        `<svg xmlns="http://www.w3.org/2000/svg"><g></svg>`,
 		"empty":         ``,
+		"open decl":     `<?xml version="1.0" ` + ok,
 		"pi":            `<svg xmlns="http://www.w3.org/2000/svg"><?php x ?></svg>`,
 	}
 	for name, in := range cases {
@@ -135,8 +136,13 @@ func TestPlayerRefusesWhatCouldRun(t *testing.T) {
 	if _, err := Player([]byte(ok), PlayerOptions{Title: "bad\x00"}); !errors.Is(err, ErrOptions) {
 		t.Errorf("title: %v", err)
 	}
-	if _, err := Player(make([]byte, MaxPlayerBytes+1), PlayerOptions{}); !errors.Is(err, ErrPlayer) {
+	// A valid document one byte over the bound: only the bound refuses it.
+	big := append([]byte(ok), bytes.Repeat([]byte(" "), MaxPlayerBytes+1-len(ok))...)
+	if _, err := Player(big, PlayerOptions{}); !errors.Is(err, ErrPlayer) || !strings.Contains(err.Error(), "bytes") {
 		t.Errorf("size: %v", err)
+	}
+	if _, err := Player(big[:MaxPlayerBytes], PlayerOptions{}); err != nil {
+		t.Errorf("at the bound: %v", err)
 	}
 }
 
