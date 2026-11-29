@@ -137,6 +137,23 @@ Measured on 60 frames of 1000x700 from a real recorder (bytes):
 About 27 ms and 22 MB allocated per 60-frame assembly (M4 Max, one core,
 machine under load: times indicative, allocation counts exact).
 
+### Responsive root and the HTML player
+
+`Options.Responsive` writes the root with the `viewBox` only (no `width`/`height`),
+so the picture scales to its container and keeps its ratio; it excludes `Width`
+and `Height`.
+
+`Player(svg, PlayerOptions{})` returns one self-contained HTML page that inlines
+the SVG and drives its CSS animations through the Web Animations API: play/pause
+(button or Space), a seek bar, elapsed/total time, left/right arrows for 5 s,
+loop on by default. The SVG stays script-free (it is what GitHub shows through
+camo in an `<img>`, which receives no input); the page's CSP admits its one
+script and its styles by SHA-256 and loads nothing. The input is refused
+(`ErrPlayer`) when it holds a script, an event handler, a foreign object, SMIL, a
+`javascript:` or remote href, a DOCTYPE or an entity. `#t=<ms>` opens the page at
+that time, `#t=<ms>&pause` holds it there; a headless-Chrome test checks that a
+seek shows the picture recorded at that time and that a paused player holds it.
+
 ## API
 
 Root package (`svg`):
