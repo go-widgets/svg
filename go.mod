@@ -9,7 +9,7 @@ require (
 	github.com/go-opentype/opentype v0.27.0
 	github.com/go-opentype/shape v0.7.0
 	github.com/go-widgets/painter v0.22.0
-	github.com/go-widgets/toolkit v0.440.1
+	github.com/go-widgets/toolkit v0.440.6
 )
 
 require (
